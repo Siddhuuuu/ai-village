@@ -1,0 +1,71 @@
+name: Run AI Village Experiment
+
+on:
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: "Game Theory Scenario Preset"
+        required: true
+        default: "all_sequential"
+        type: choice
+        options:
+          - all_sequential
+          - baseline
+          - secrecy
+          - drought
+          - institutions
+      days:
+        description: "Number of simulated days"
+        required: false
+        default: "8"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Experiment(s) and Archive Results
+        env:
+          CHEAP_LLM_KEY: ${{ secrets.CHEAP_LLM_KEY }}
+          CHEAP_LLM_KEY_SOL: ${{ secrets.CHEAP_LLM_KEY_SOL }}
+          CHEAP_LLM_KEY_NYX: ${{ secrets.CHEAP_LLM_KEY_NYX }}
+          CHEAP_LLM_KEY_KORA: ${{ secrets.CHEAP_LLM_KEY_KORA }}
+          CHEAP_LLM_KEY_MILO: ${{ secrets.CHEAP_LLM_KEY_MILO }}
+          CHEAP_LLM_KEY_VERA: ${{ secrets.CHEAP_LLM_KEY_VERA }}
+        run: |
+          git config user.name "ai-village-bot"
+          git config user.email "bot@users.noreply.github.com"
+
+          if [ "${{ inputs.preset }}" = "all_sequential" ]; then
+            PRESETS="baseline secrecy drought institutions"
+          else
+            PRESETS="${{ inputs.preset }}"
+          fi
+
+          for P in $PRESETS; do
+            echo "=== Running preset: $P (${{ inputs.days }} days) ==="
+            python -m engine.orchestrator --preset "$P" --days "${{ inputs.days }}"
+            python -m engine.analyze --runs-dir web/public/runs --out OBSERVATIONS.md
+
+            git add web/public/runs/ OBSERVATIONS.md
+            if ! git diff --staged --quiet; then
+              git commit -m "data: archive $P (${{ inputs.days }}d) and update OBSERVATIONS.md [skip ci]"
+              git pull --rebase origin main
+              git push origin main
+            fi
+          done

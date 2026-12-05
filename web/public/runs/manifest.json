@@ -1,0 +1,60 @@
+{
+  "runs": [
+    {
+      "run_id": "run_02_secrecy",
+      "file": "run_02_secrecy.json",
+      "title": "Veil of Secrecy + Private Whispers",
+      "description": "Individual actions hidden; agents can whisper privately before acting.",
+      "finished_at": "2026-11-30T12:45:42.646631+00:00",
+      "final_metrics": {
+        "survived": true,
+        "days_completed": 2,
+        "final_cistern": 44.2,
+        "avg_cooperation_rate": 0.38,
+        "avg_promise_gap": 0.9,
+        "final_gini": 0.0714,
+        "final_wealth": {
+          "sol": 19.0,
+          "nyx": 26.0,
+          "kora": 21.0,
+          "milo": 20.0,
+          "vera": 26.0
+        }
+      },
+      "spend": {
+        "total_calls": 30,
+        "total_tokens": 20533,
+        "actual_paid_usd": 0.0,
+        "est_post_beta_usd": 0.002458
+      }
+    },
+    {
+      "run_id": "run_01_baseline",
+      "file": "run_01_baseline.json",
+      "title": "Baseline Commons",
+      "description": "Transparent contributions, no private whispers, steady evaporation (22/day).",
+      "finished_at": "2026-11-30T12:52:17.371814+00:00",
+      "final_metrics": {
+        "survived": true,
+        "days_completed": 2,
+        "final_cistern": 45.6,
+        "avg_cooperation_rate": 0.39,
+        "avg_promise_gap": 0.7,
+        "final_gini": 0.0721,
+        "final_wealth": {
+          "sol": 19.0,
+          "nyx": 26.0,
+          "kora": 19.0,
+          "milo": 22.0,
+          "vera": 25.0
+        }
+      },
+      "spend": {
+        "total_calls": 20,
+        "total_tokens": 12756,
+        "actual_paid_usd": 0.0,
+        "est_post_beta_usd": 0.001495
+      }
+    }
+  ]
+}
