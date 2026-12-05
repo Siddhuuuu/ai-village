@@ -1,34 +1,6 @@
 {
   "runs": [
     {
-      "run_id": "run_02_secrecy",
-      "file": "run_02_secrecy.json",
-      "title": "Veil of Secrecy + Private Whispers",
-      "description": "Individual actions hidden; agents can whisper privately before acting.",
-      "finished_at": "2026-11-30T12:45:42.646631+00:00",
-      "final_metrics": {
-        "survived": true,
-        "days_completed": 2,
-        "final_cistern": 44.2,
-        "avg_cooperation_rate": 0.38,
-        "avg_promise_gap": 0.9,
-        "final_gini": 0.0714,
-        "final_wealth": {
-          "sol": 19.0,
-          "nyx": 26.0,
-          "kora": 21.0,
-          "milo": 20.0,
-          "vera": 26.0
-        }
-      },
-      "spend": {
-        "total_calls": 30,
-        "total_tokens": 20533,
-        "actual_paid_usd": 0.0,
-        "est_post_beta_usd": 0.002458
-      }
-    },
-    {
       "run_id": "run_01_baseline",
       "file": "run_01_baseline.json",
       "title": "Baseline Commons",
@@ -54,6 +26,34 @@
         "total_tokens": 90650,
         "actual_paid_usd": 0.0,
         "est_post_beta_usd": 0.109167
+      }
+    },
+    {
+      "run_id": "run_02_secrecy",
+      "file": "run_02_secrecy.json",
+      "title": "Veil of Secrecy + Private Whispers",
+      "description": "Individual actions hidden; agents may whisper privately before acting (32/day, tank cap 55).",
+      "finished_at": "2026-12-05T18:00:15.955314+00:00",
+      "final_metrics": {
+        "survived": true,
+        "days_completed": 6,
+        "final_cistern": 5.0,
+        "avg_cooperation_rate": 0.4433,
+        "avg_promise_gap": 0.98,
+        "final_gini": 0.1124,
+        "final_wealth": {
+          "sol": 25.0,
+          "nyx": 41.0,
+          "kora": 51.0,
+          "milo": 50.0,
+          "vera": 50.0
+        }
+      },
+      "spend": {
+        "total_calls": 100,
+        "total_tokens": 115245,
+        "actual_paid_usd": 0.0,
+        "est_post_beta_usd": 0.142369
       }
     }
   ]
