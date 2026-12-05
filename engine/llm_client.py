@@ -2,12 +2,12 @@ import os
 import time
 import json
 import random
-from dataclasses import dataclass, field
-from typing import Any, Optional
+from dataclasses import dataclass
+from typing import Any
 from openai import OpenAI, APIStatusError, APITimeoutError, APIConnectionError
 
-INPUT_RATE_PER_1M = 0.05   # Post-beta reference rate for display
-OUTPUT_RATE_PER_1M = 0.42
+INPUT_RATE_PER_1M = 0.80   # Groq reference rate for qwen/qwen3.8-27b
+OUTPUT_RATE_PER_1M = 4.00
 
 
 @dataclass
@@ -23,9 +23,11 @@ class CallTelemetry:
 
 
 class CheapLLMClient:
-    def __init__(self, api_keys: dict[str, str], default_key: str, model: str = "deepseek-v4.1-flash-1017"):
-        self.model = model
-        self.base_url = os.getenv("LLM_BASE_URL", "https://cheapllm.shop/v1")
+    def __init__(self, api_keys: dict[str, str], default_key: str, model: str | None = None):
+        self.model = model or os.getenv("LLM_MODEL", "qwen/qwen3.8-27b")
+        self.base_url = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+        self.min_interval_sec = float(os.getenv("LLM_MIN_INTERVAL_SEC", "7.5"))
+        self._last_call_ts: float = 0.0
         self.clients: dict[str, OpenAI] = {}
         self.default_client = OpenAI(base_url=self.base_url, api_key=default_key, timeout=180.0)
         for agent_id, key in api_keys.items():
@@ -36,6 +38,12 @@ class CheapLLMClient:
     def _get_client(self, agent_id: str) -> OpenAI:
         return self.clients.get(agent_id, self.default_client)
 
+    def _pace(self) -> None:
+        if self._last_call_ts > 0 and self.min_interval_sec > 0:
+            elapsed = time.perf_counter() - self._last_call_ts
+            if elapsed < self.min_interval_sec:
+                time.sleep(self.min_interval_sec - elapsed)
+
     def chat(
         self,
         agent_id: str,
@@ -43,39 +51,47 @@ class CheapLLMClient:
         system_prompt: str,
         user_prompt: str,
         temperature: float = 0.7,
-        max_tokens: int = 1500,
+        max_tokens: int = 1200,
         reasoning_effort: str = "none",
-        max_retries: int = 5,
+        max_retries: int = 8,
     ) -> dict[str, Any]:
         client = self._get_client(agent_id)
         retries = 0
 
         for attempt in range(max_retries):
+            self._pace()
             t0 = time.perf_counter()
             try:
-                resp = client.chat.completions.create(
-                    model=self.model,
-                    messages=[
+                kwargs: dict[str, Any] = {
+                    "model": self.model,
+                    "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_prompt},
                     ],
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    extra_body={"reasoning_effort": reasoning_effort},
-                )
-                latency_ms = int((time.perf_counter() - t0) * 1000)
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
+                }
+                if reasoning_effort:
+                    kwargs["extra_body"] = {"reasoning_effort": reasoning_effort}
+
+                resp = client.chat.completions.create(**kwargs)
+                self._last_call_ts = time.perf_counter()
+                latency_ms = int((self._last_call_ts - t0) * 1000)
                 msg = resp.choices[0].message
 
-                reasoning = getattr(msg, "reasoning_content", None)
+                reasoning = getattr(msg, "reasoning_content", None) or getattr(msg, "reasoning", None)
                 if reasoning is None and getattr(msg, "model_extra", None):
-                    reasoning = msg.model_extra.get("reasoning_content", "")
+                    reasoning = (
+                        msg.model_extra.get("reasoning_content")
+                        or msg.model_extra.get("reasoning")
+                        or ""
+                    )
 
                 content = (msg.content or "").strip()
                 if not content and attempt < max_retries - 1:
                     retries += 1
-                    print(f"[{agent_id}] Empty content on attempt {attempt+1}; retrying with reasoning_effort='none'")
-                    reasoning_effort = "none"
-                    time.sleep(2)
+                    print(f"[{agent_id}] Empty content on attempt {attempt+1}; retrying", flush=True)
+                    time.sleep(3)
                     continue
 
                 usage = resp.usage
@@ -104,22 +120,28 @@ class CheapLLMClient:
                 }
 
             except APIStatusError as e:
+                self._last_call_ts = time.perf_counter()
                 retries += 1
                 if e.status_code in (429, 500, 502, 503, 504) and attempt < max_retries - 1:
-                    retry_after = None
+                    sleep_s = None
                     if e.response is not None:
-                        ra = e.response.headers.get("Retry-After")
-                        if ra and ra.isdigit():
-                            retry_after = int(ra)
-                    sleep_s = retry_after if retry_after else min(35, (2 ** attempt) + random.uniform(0.5, 2.0))
-                    print(f"[{agent_id}] HTTP {e.status_code} on attempt {attempt+1}; sleeping {sleep_s:.1f}s")
+                        ra = e.response.headers.get("Retry-After") or e.response.headers.get("retry-after")
+                        if ra:
+                            try:
+                                sleep_s = min(90.0, float(ra) + 1.5)
+                            except ValueError:
+                                sleep_s = None
+                    if sleep_s is None:
+                        sleep_s = min(65.0, (4 * (2 ** attempt)) + random.uniform(1.0, 3.0))
+                    print(f"[{agent_id}] HTTP {e.status_code} on attempt {attempt+1}; sleeping {sleep_s:.1f}s", flush=True)
                     time.sleep(sleep_s)
                     continue
                 raise
             except (APITimeoutError, APIConnectionError):
+                self._last_call_ts = time.perf_counter()
                 retries += 1
                 if attempt < max_retries - 1:
-                    time.sleep(min(30, 3 * (attempt + 1)))
+                    time.sleep(min(30, 4 * (attempt + 1)))
                     continue
                 raise
 

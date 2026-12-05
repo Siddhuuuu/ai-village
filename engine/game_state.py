@@ -6,7 +6,7 @@ class ScenarioConfig(BaseModel):
     run_id: str
     title: str
     description: str
-    total_days: int = 8
+    total_days: int = 6
     starting_cistern: float = 35.0
     max_cistern: float = 55.0
     daily_budget: int = 10

@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       preset:
-        description: "Game Theory Scenario Preset"
+        description: "Game Theory Scenario Batch or Single Preset"
         required: true
-        default: "all_sequential"
+        default: "batch_1_baseline_secrecy"
         type: choice
         options:
-          - all_sequential
+          - batch_1_baseline_secrecy
+          - batch_2_drought_institutions
           - baseline
           - secrecy
           - drought
@@ -17,7 +18,7 @@ on:
       days:
         description: "Number of simulated days"
         required: false
-        default: "8"
+        default: "6"
         type: string
 
 permissions:
@@ -26,7 +27,7 @@ permissions:
 jobs:
   simulate:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 120
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -41,18 +42,18 @@ jobs:
 
       - name: Run Experiment(s) and Archive Results
         env:
-          CHEAP_LLM_KEY: ${{ secrets.CHEAP_LLM_KEY }}
-          CHEAP_LLM_KEY_SOL: ${{ secrets.CHEAP_LLM_KEY_SOL }}
-          CHEAP_LLM_KEY_NYX: ${{ secrets.CHEAP_LLM_KEY_NYX }}
-          CHEAP_LLM_KEY_KORA: ${{ secrets.CHEAP_LLM_KEY_KORA }}
-          CHEAP_LLM_KEY_MILO: ${{ secrets.CHEAP_LLM_KEY_MILO }}
-          CHEAP_LLM_KEY_VERA: ${{ secrets.CHEAP_LLM_KEY_VERA }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          LLM_BASE_URL: "https://api.groq.com/openai/v1"
+          LLM_MODEL: "qwen/qwen3.8-27b"
+          LLM_MIN_INTERVAL_SEC: "7.5"
         run: |
           git config user.name "ai-village-bot"
           git config user.email "bot@users.noreply.github.com"
 
-          if [ "${{ inputs.preset }}" = "all_sequential" ]; then
-            PRESETS="baseline secrecy drought institutions"
+          if [ "${{ inputs.preset }}" = "batch_1_baseline_secrecy" ]; then
+            PRESETS="baseline secrecy"
+          elif [ "${{ inputs.preset }}" = "batch_2_drought_institutions" ]; then
+            PRESETS="drought institutions"
           else
             PRESETS="${{ inputs.preset }}"
           fi
@@ -64,7 +65,7 @@ jobs:
 
             git add web/public/runs/ OBSERVATIONS.md
             if ! git diff --staged --quiet; then
-              git commit -m "data: archive $P (${{ inputs.days }}d) and update OBSERVATIONS.md [skip ci]"
+              git commit -m "data: archive $P (${{ inputs.days }}d) on qwen3.8-27b and update OBSERVATIONS.md [skip ci]"
               git pull --rebase origin main
               git push origin main
             fi

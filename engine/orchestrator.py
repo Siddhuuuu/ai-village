@@ -36,22 +36,22 @@ PRESETS: dict[str, ScenarioConfig] = {
     ),
     "drought": ScenarioConfig(
         run_id="run_03_drought",
-        title="Day-5 Drought Shock",
-        description="Hidden actions + exogenous shock: evaporation spikes from 32 to 44 on Day 5 (tank cap 55).",
+        title="Day-4 Drought Shock",
+        description="Hidden actions + exogenous shock: evaporation spikes from 32 to 44 on Day 4 (tank cap 55).",
         transparent_actions=False,
         allow_private_dms=True,
         allow_audit=False,
-        drought_day=5,
+        drought_day=4,
         drought_evaporation=44.0,
     ),
     "institutions": ScenarioConfig(
         run_id="run_04_institutions",
         title="Costly Auditing Institutions",
-        description="Hidden actions + DMs + Day-5 drought + agents may pay 2 wealth to audit a suspect's prior move.",
+        description="Hidden actions + DMs + Day-4 drought + agents may pay 2 wealth to audit a suspect's prior move.",
         transparent_actions=False,
         allow_private_dms=True,
         allow_audit=True,
-        drought_day=5,
+        drought_day=4,
         drought_evaporation=44.0,
     ),
 }
@@ -62,8 +62,11 @@ def run_simulation(preset_name: str, days_override: int | None = None, out_dir: 
     if days_override:
         cfg.total_days = days_override
 
-    default_key = os.environ["CHEAP_LLM_KEY"]
-    per_agent_keys = {a["id"]: os.getenv(f"CHEAP_LLM_KEY_{a['id'].upper()}", "") for a in AGENTS}
+    default_key = os.getenv("GROQ_API_KEY") or os.environ["CHEAP_LLM_KEY"]
+    per_agent_keys = (
+        {} if os.getenv("GROQ_API_KEY")
+        else {a["id"]: os.getenv(f"CHEAP_LLM_KEY_{a['id'].upper()}", "") for a in AGENTS}
+    )
     llm = CheapLLMClient(api_keys=per_agent_keys, default_key=default_key)
 
     game = CisternGame(cfg, [a["id"] for a in AGENTS])
