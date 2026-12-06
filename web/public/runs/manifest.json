@@ -55,6 +55,34 @@
         "actual_paid_usd": 0.0,
         "est_post_beta_usd": 0.142369
       }
+    },
+    {
+      "run_id": "run_03_drought",
+      "file": "run_03_drought.json",
+      "title": "Day-4 Drought Shock",
+      "description": "Hidden actions + exogenous shock: evaporation spikes from 32 to 44 on Day 4 (tank cap 55).",
+      "finished_at": "2026-12-06T06:49:17.469346+00:00",
+      "final_metrics": {
+        "survived": false,
+        "days_completed": 2,
+        "final_cistern": 0.0,
+        "avg_cooperation_rate": 0.13,
+        "avg_promise_gap": 2.38,
+        "final_gini": 0.0642,
+        "final_wealth": {
+          "sol": 20.0,
+          "nyx": 30.0,
+          "kora": 30.0,
+          "milo": 29.0,
+          "vera": 28.0
+        }
+      },
+      "spend": {
+        "total_calls": 30,
+        "total_tokens": 26733,
+        "actual_paid_usd": 0.0,
+        "est_post_beta_usd": 0.035604
+      }
     }
   ]
 }

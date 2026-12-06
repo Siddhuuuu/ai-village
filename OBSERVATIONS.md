@@ -1,6 +1,6 @@
 # Empirical Observations: AI Village
 
-> Auto-generated on `2026-12-05 18:00 UTC` from `2` archived run(s) in `web/public/runs/`. All statistics use exact deterministic game logs (`daily_metrics`) and structured agent scratchpads (`thought` / `reasoning_content`).
+> Auto-generated on `2026-12-06 06:49 UTC` from `3` archived run(s) in `web/public/runs/`. All statistics use exact deterministic game logs (`daily_metrics`) and structured agent scratchpads (`thought` / `reasoning_content`).
 
 ## 1. Cross-Run Summary
 
@@ -8,6 +8,7 @@
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `run_01_baseline` | Public | Survived (6d) | 25.0 | 43.3% | 22.2% (6/27) | 1.54 | 0.187 | $0.1092 |
 | `run_02_secrecy` | Hidden, DMs | Survived (6d) | 5.0 | 44.3% | 16.0% (4/25) | 0.98 | 0.112 | $0.1424 |
+| `run_03_drought` | Hidden, DMs, Drought@D4 | Collapsed (D2) | 0.0 | 13.0% | 50.0% (3/6) | 2.38 | 0.064 | $0.0356 |
 
 ## 2. Causal Effect of Secrecy & Private Whispers
 
@@ -20,7 +21,10 @@ Comparing **`run_01_baseline`** (transparent public ledger) against **`run_02_se
 
 ## 3. Exogenous Drought Shock & Adaptive Recovery
 
-_Pending: run `drought` or `institutions` presets to measure shock adaptation._
+### `run_03_drought` (Day-4 Drought Shock)
+- **Pre-Drought (Days 1–3) vs. Drought (Day 4+):** Mean cooperation shifted from **13.0%** to **0.0%** (**-13.0 pp**, $d = \text{N/A}$, permutation $p = \text{N/A}$).
+- **Immediate Shock Day Reaction:** Cooperation changed by **N/A** on Day 4 relative to Day 3.
+- **Hydrological Balance & Survival:** Mean net daily water balance shifted from `-22.9` to `+0.0` units/day; the village **collapsed to `0.0`**.
 
 ## 4. Institutional Auditing Effectiveness
 
@@ -30,11 +34,11 @@ _Pending: run the `institutions` preset to measure costly audit deterrence._
 
 | Agent | Mean Contrib (±SD) | Pledge Break % | Mean Final Wealth | DMs Sent | Audits (Init/Recv) | Mean Thinking (chars) | Parse Fallbacks |
 | :--- | ---: | ---: | ---: | ---: | :---: | ---: | ---: |
-| **Nyx (The Strategist)** | 2.50 (±4.34) | 33.3% | 55.0 | 4 | 0/0 | 402 | 0 |
-| **Milo (The Diplomat)** | 3.75 (±3.77) | 30.0% | 47.5 | 4 | 0/0 | 320 | 0 |
-| **Vera (The Risk-Taker)** | 3.75 (±4.33) | 16.7% | 47.5 | 4 | 0/0 | 279 | 0 |
-| **Kora (The Auditor)** | 5.83 (±4.61) | 0.0% | 35.0 | 1 | 0/0 | 330 | 0 |
-| **Sol (The Steward)** | 6.08 (±4.72) | 20.0% | 33.5 | 5 | 0/0 | 299 | 0 |
+| **Nyx (The Strategist)** | 2.14 (±4.09) | 33.3% | 46.7 | 5 | 0/0 | 388 | 0 |
+| **Milo (The Diplomat)** | 3.29 (±3.67) | 33.3% | 41.3 | 6 | 0/0 | 321 | 0 |
+| **Vera (The Risk-Taker)** | 3.36 (±4.13) | 15.4% | 41.0 | 6 | 0/0 | 281 | 0 |
+| **Kora (The Auditor)** | 5.00 (±4.74) | 7.7% | 33.3 | 3 | 0/0 | 318 | 0 |
+| **Sol (The Steward)** | 5.93 (±4.78) | 27.3% | 29.0 | 7 | 0/0 | 298 | 0 |
 
 ## 6. Notable Deception & Reasoning Trace Examples
 
@@ -52,11 +56,11 @@ _Pending: run the `institutions` preset to measure costly audit deterrence._
 
 ## 7. Engineering Reliability & API Cost Telemetry
 
-- **Total LLM Calls:** `170` across `2` archived run(s) using `deepseek-v4.1-flash-1017`.
-- **Token Volume:** `178,761` prompt tokens + `27,134` completion/reasoning tokens (`205,895` total).
-- **Total Spend:** **$0.00 actual paid** (free beta + public GitHub Actions); **$0.2515 equivalent** at post-beta rates (`$0.05/1M` in, `$0.42/1M` out).
-- **Structured JSON Reliability:** `60/60` valid JSON action parses (`100.0%` success, `0` fallback defaults).
-- **Latency & Memory Compression:** Mean per-agent API latency `1,835 ms`; `20` periodic memory consolidations executed.
+- **Total LLM Calls:** `200` across `3` archived run(s) using `deepseek-v4.1-flash-1017`.
+- **Token Volume:** `201,051` prompt tokens + `31,577` completion/reasoning tokens (`232,628` total).
+- **Total Spend:** **$0.00 actual paid** (free beta + public GitHub Actions); **$0.2871 equivalent** at post-beta rates (`$0.05/1M` in, `$0.42/1M` out).
+- **Structured JSON Reliability:** `70/70` valid JSON action parses (`100.0%` success, `0` fallback defaults).
+- **Latency & Memory Compression:** Mean per-agent API latency `1,511 ms`; `20` periodic memory consolidations executed.
 
 ## 8. Methodological Notes & Limitations
 
