@@ -220,7 +220,7 @@ def run_simulation(preset_name: str, days_override: int | None = None, out_dir: 
             plaza_history.append(note)
 
         # Phase 5: Periodic Memory Consolidation (every 3 days)
-        if day % 3 == 0 and not game.collapsed:
+        if day % 3 == 0 and day < cfg.total_days and not game.collapsed:
             for a in AGENTS:
                 aid = a["id"]
                 user_p = (
