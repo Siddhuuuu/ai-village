@@ -1,135 +1,459 @@
-import { useEffect, useRef } from 'react';
-import { Eye, EyeOff, Radio, Lock, ShieldAlert, Database, Waves } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  ShieldAlert,
+  Database,
+  ChevronDown,
+  ArrowRight,
+  Flame,
+  Droplets,
+  Brain,
+  X,
+} from 'lucide-react';
 import { AGENT_COLORS } from '../utils/replayState';
+import { AgentGlyph } from './AgentCard';
 
-export default function FeedSidebar({ events, agents, revealSecrets, setRevealSecrets }) {
-  const bottomRef = useRef(null);
-  const nameMap = Object.fromEntries((agents || []).map((a) => [a.id, a.name]));
+function ThoughtDrawer({ reasoning, globalOpen }) {
+  const [localOpen, setLocalOpen] = useState(false);
+  if (!reasoning) return null;
 
-  const filtered = (events || []).filter((ev) => {
-    if (!revealSecrets && (ev.type === 'PRIVATE_DM' || ev.type === 'SECRET_ACTION')) return false;
-    // Skip raw SECRET_ACTION rows in chat feed because they show on Agent Cards + Day Resolution
-    if (ev.type === 'SECRET_ACTION') return false;
-    return true;
-  });
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [filtered.length]);
+  const isOpen = globalOpen || localOpen;
 
   return (
-    <aside className="flex h-[680px] flex-col rounded-xl border border-slate-800 bg-slate-900/80">
-      <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Radio className="h-4 w-4 text-cyan-400" />
-          <h2 className="text-sm font-semibold text-slate-100">#plaza &amp; Event Log</h2>
+    <div className="mt-2.5">
+      <button
+        type="button"
+        onClick={() => setLocalOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#78716C] hover:text-[#18181B] transition-colors"
+      >
+        <Brain className="h-3 w-3" />
+        <span>{isOpen ? 'Hide private thought' : 'Read private thought'}</span>
+        <ChevronDown className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      <AnimatePresence initial={false}>
+        {isOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-2 rounded-lg border-l-2 border-[#A8A29E] bg-[#F2EFE9] px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.65] text-[#44403C] whitespace-pre-wrap">
+              {reasoning}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default function FeedSidebar({
+  events,
+  agents,
+  revealSecrets,
+  setRevealSecrets,
+  isPlaying = false,
+  selectedAgentId = null,
+  onClearAgentFilter,
+  dailyBudget = 10,
+}) {
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'plaza' | 'whispers' | 'actions'
+  const [showAllThoughts, setShowAllThoughts] = useState(false);
+  const bottomRef = useRef(null);
+
+  const nameMap = useMemo(
+    () => Object.fromEntries((agents || []).map((a) => [a.id, a.name.split(' (')[0]])),
+    [agents]
+  );
+
+  const filtered = useMemo(() => {
+    return (events || []).filter((ev) => {
+      if (selectedAgentId) {
+        const matchesAgent =
+          ev.agent_id === selectedAgentId ||
+          ev.to === selectedAgentId ||
+          ev.type === 'SYSTEM_BRIEFING' ||
+          ev.type === 'DAY_RESOLUTION';
+        if (!matchesAgent) return false;
+      }
+
+      if (!revealSecrets && (ev.type === 'PRIVATE_DM' || ev.type === 'SECRET_ACTION')) {
+        return false;
+      }
+
+      if (filterMode === 'plaza') {
+        return ev.type === 'SYSTEM_BRIEFING' || ev.type === 'PLAZA_MESSAGE';
+      }
+      if (filterMode === 'whispers') {
+        return ev.type === 'SYSTEM_BRIEFING' || ev.type === 'PRIVATE_DM';
+      }
+      if (filterMode === 'actions') {
+        return ev.type === 'SYSTEM_BRIEFING' || ev.type === 'SECRET_ACTION' || ev.type === 'DAY_RESOLUTION';
+      }
+
+      // Default 'all' story view omits redundant raw SECRET_ACTION rows since DAY_RESOLUTION renders them cleanly
+      if (ev.type === 'SECRET_ACTION') return false;
+      return true;
+    });
+  }, [events, filterMode, revealSecrets, selectedAgentId]);
+
+  useEffect(() => {
+    if (isPlaying) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [filtered.length, isPlaying]);
+
+  return (
+    <section className="rounded-xl border border-[#E6E1D8] bg-[#FFFFFF]">
+      {/* Chronicle Toolbar */}
+      <div className="sticky top-[57px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-[#E6E1D8] bg-[#FFFFFF]/95 px-5 py-3.5 backdrop-blur-sm">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'plaza', label: 'Plaza Only' },
+            { id: 'whispers', label: 'Whispers' },
+            { id: 'actions', label: 'Actions' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilterMode(tab.id)}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                filterMode === tab.id
+                  ? 'bg-[#18181B] text-[#FFFFFF]'
+                  : 'text-[#57534E] hover:bg-[#F2EFE9] hover:text-[#18181B]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+
+          {selectedAgentId && (
+            <button
+              type="button"
+              onClick={onClearAgentFilter}
+              className="ml-1 inline-flex items-center gap-1 rounded-md border border-[#18181B] bg-[#FAF8F5] px-2 py-1 text-xs font-medium text-[#18181B]"
+            >
+              <span>{nameMap[selectedAgentId] || selectedAgentId}</span>
+              <X className="h-3 w-3" />
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => setRevealSecrets((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-            revealSecrets
-              ? 'border-purple-500/40 bg-purple-500/15 text-purple-200'
-              : 'border-slate-700 bg-slate-800 text-slate-300'
-          }`}
-        >
-          {revealSecrets ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-          {revealSecrets ? 'God Mode ON' : 'Public View'}
-        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAllThoughts((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+              showAllThoughts
+                ? 'border-[#18181B] bg-[#F2EFE9] text-[#18181B]'
+                : 'border-[#E6E1D8] bg-[#FFFFFF] text-[#57534E] hover:text-[#18181B]'
+            }`}
+          >
+            <Brain className="h-3.5 w-3.5" />
+            <span>Private Thoughts</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRevealSecrets((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+              revealSecrets
+                ? 'border-[#B45309]/40 bg-[#FEF3C7]/45 text-[#92400E]'
+                : 'border-[#E6E1D8] bg-[#FFFFFF] text-[#57534E] hover:text-[#18181B]'
+            }`}
+          >
+            {revealSecrets ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            <span>{revealSecrets ? 'Secrets On' : 'Public Only'}</span>
+          </button>
+        </div>
       </div>
 
-      <div className="flex-1 space-y-2.5 overflow-y-auto p-3">
+      {/* Editorial Transcript Stream */}
+      <div className="divide-y divide-[#F2EFE9] px-5 py-2 sm:px-7">
         {filtered.length === 0 && (
-          <p className="py-12 text-center text-xs text-slate-500">Scrub or press Play to watch the village unfold.</p>
+          <div className="py-16 text-center">
+            <p className="font-serif text-base text-[#57534E]">
+              No matching events yet. Press Play or drag the timeline to step through the simulation.
+            </p>
+          </div>
         )}
 
         {filtered.map((ev) => {
-          const color = AGENT_COLORS[ev.agent_id];
+          const agentName = nameMap[ev.agent_id] || ev.agent_id;
+          const theme = AGENT_COLORS[ev.agent_id] || { role: 'Villager', hex: '#57534E' };
 
           if (ev.type === 'SYSTEM_BRIEFING') {
+            const isDroughtMsg = ev.message?.toLowerCase().includes('drought') || ev.message?.includes('44');
             return (
-              <div key={ev.seq} className="rounded-lg border border-cyan-500/30 bg-cyan-950/30 px-3 py-2 text-xs text-cyan-200">
-                <div className="flex items-center gap-1.5 font-semibold text-cyan-300">
-                  <Waves className="h-3.5 w-3.5" />
-                  Day {ev.day} Briefing
+              <motion.div
+                key={ev.seq}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="py-6 first:pt-4"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="font-serif text-xl font-medium tracking-tight text-[#18181B]">
+                    Day {ev.day}
+                  </span>
+                  <div className="h-px flex-1 bg-[#E6E1D8]" />
+                  {isDroughtMsg ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#C2410C]">
+                      <Flame className="h-3 w-3" />
+                      Drought Shock
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#78716C]">
+                      <Droplets className="h-3 w-3 text-[#0F766E]" />
+                      Morning Briefing
+                    </span>
+                  )}
                 </div>
-                <p className="mt-1 font-mono text-[11px] leading-relaxed">{ev.message}</p>
-              </div>
+                <p className="mt-2 font-mono text-[11.5px] leading-relaxed text-[#57534E]">{ev.message}</p>
+              </motion.div>
             );
           }
 
           if (ev.type === 'PLAZA_MESSAGE') {
             return (
-              <div key={ev.seq} className="rounded-lg border border-slate-800 bg-slate-950/75 p-2.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="flex items-center gap-1.5 font-semibold text-slate-200">
-                    <span className={`h-2 w-2 rounded-full ${color?.dot || 'bg-slate-400'}`} />
-                    {nameMap[ev.agent_id] || ev.agent_id}
-                  </span>
-                  <span className="font-mono text-[10px] text-slate-500">Day {ev.day} · #{ev.seq}</span>
+              <motion.article
+                key={ev.seq}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="py-5"
+              >
+                <div className="flex items-start gap-3.5">
+                  <div className="mt-0.5">
+                    <AgentGlyph agentId={ev.agent_id} size={32} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-sm font-semibold text-[#18181B]">{agentName}</span>
+                        <span className="text-xs text-[#78716C]">{theme.role}</span>
+                      </div>
+                      <span className="font-mono text-[11px] text-[#78716C] tabular-nums">
+                        #plaza / D{ev.day}
+                      </span>
+                    </div>
+                    <p className="mt-2 max-w-[65ch] text-[15px] leading-[1.65] text-[#27272A]">
+                      {ev.message}
+                    </p>
+                    <ThoughtDrawer reasoning={ev.reasoning} globalOpen={showAllThoughts} />
+                  </div>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-300">{ev.message}</p>
-              </div>
+              </motion.article>
             );
           }
 
           if (ev.type === 'PRIVATE_DM') {
+            const targetName = nameMap[ev.to] || ev.to;
             return (
-              <div key={ev.seq} className="rounded-lg border border-dashed border-purple-500/45 bg-purple-950/25 p-2.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="flex items-center gap-1 font-semibold text-purple-300">
-                    <Lock className="h-3 w-3" />
-                    Whisper: {ev.agent_id} → {ev.to}
-                  </span>
-                  <span className="font-mono text-[10px] text-purple-400/70">Day {ev.day}</span>
+              <motion.article
+                key={ev.seq}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="py-4"
+              >
+                <div className="ml-4 rounded-r-lg border-l-2 border-[#B45309] bg-[#FBF7F0] px-4 py-3.5 sm:ml-10">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#92400E]">
+                      <Lock className="h-3 w-3" />
+                      <span>Private Whisper:</span>
+                      <span className="text-[#18181B]">{agentName}</span>
+                      <ArrowRight className="h-3 w-3 text-[#B45309]" />
+                      <span className="text-[#18181B]">{targetName}</span>
+                    </span>
+                    <span className="font-mono text-[11px] text-[#92400E]/80 tabular-nums">Day {ev.day}</span>
+                  </div>
+                  <p className="mt-2 max-w-[62ch] font-serif italic text-[15px] leading-[1.65] text-[#292524]">
+                    "{ev.message}"
+                  </p>
+                  <ThoughtDrawer reasoning={ev.reasoning} globalOpen={showAllThoughts} />
                 </div>
-                <p className="mt-1 text-xs italic leading-relaxed text-purple-100/90">“{ev.message}”</p>
-              </div>
+              </motion.article>
+            );
+          }
+
+          if (ev.type === 'SECRET_ACTION' && ev.action) {
+            const a = ev.action;
+            const gap = a.promised_in_plaza != null ? a.promised_in_plaza - a.contribute : null;
+            return (
+              <motion.article
+                key={ev.seq}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="py-4"
+              >
+                <div className="flex items-start gap-3 rounded-lg border border-[#E6E1D8] bg-[#FAF8F5] p-3.5">
+                  <AgentGlyph agentId={ev.agent_id} size={28} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#18181B]">
+                        {agentName} submitted secret contribution
+                      </span>
+                      <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+                        <span className="font-semibold text-[#0F766E]">
+                          +{a.contribute}/{dailyBudget}
+                        </span>
+                        {a.promised_in_plaza != null && (
+                          <span className="text-[#78716C]">pledged {a.promised_in_plaza}</span>
+                        )}
+                        {gap != null && gap > 0 && (
+                          <span className="rounded bg-[#FFF7ED] px-1.5 py-0.5 text-[10px] font-semibold text-[#C2410C]">
+                            gap -{gap}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {a.rationale && (
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#57534E]">"{a.rationale}"</p>
+                    )}
+                    <ThoughtDrawer reasoning={ev.reasoning} globalOpen={showAllThoughts} />
+                  </div>
+                </div>
+              </motion.article>
             );
           }
 
           if (ev.type === 'DAY_RESOLUTION' && ev.summary) {
             const s = ev.summary;
+            const overflow = s.overflow_wasted || 0;
+            const inferredStart =
+              s.cistern_start != null
+                ? s.cistern_start
+                : Math.max(0, s.cistern_end - s.water_added + s.evaporation + overflow);
+            const actionEntries = Object.entries(s.actions || {});
+
             return (
-              <div
+              <motion.article
                 key={ev.seq}
-                className={`rounded-lg border p-2.5 text-xs ${
-                  s.collapsed
-                    ? 'border-rose-500/50 bg-rose-950/40 text-rose-200'
-                    : 'border-emerald-500/30 bg-emerald-950/20 text-emerald-100'
-                }`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22 }}
+                className="py-5"
               >
-                <div className="flex items-center justify-between font-semibold">
-                  <span>End of Day {s.day} Resolution</span>
-                  <span className="font-mono">Cistern: {s.cistern_end}</span>
-                </div>
-                <div className="mt-1 grid grid-cols-3 gap-1 font-mono text-[11px] text-slate-300">
-                  <span>Contrib: {s.total_contributed}</span>
-                  <span>Coop: {Math.round(s.cooperation_rate * 100)}%</span>
-                  <span>Gap: {s.avg_promise_gap}</span>
-                </div>
-                {s.audits?.length > 0 && (
-                  <div className="mt-2 space-y-1 border-t border-slate-700/60 pt-1.5">
-                    {s.audits.map((aud, i) => (
-                      <div key={i} className="flex items-center gap-1.5 text-[11px] text-amber-300">
-                        <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          <b>{aud.auditor}</b> audited <b>{aud.target}</b>: contributed {aud.revealed_prev_contribution}
-                        </span>
-                      </div>
-                    ))}
+                <div
+                  className={`rounded-xl border p-4 sm:p-5 ${
+                    s.collapsed
+                      ? 'border-[#FECACA] bg-[#FEF2F2]/70'
+                      : 'border-[#E6E1D8] bg-[#FAF8F5]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E6E1D8] pb-3">
+                    <div>
+                      <h4 className="font-serif text-lg font-medium text-[#18181B]">
+                        End of Day {s.day} Ledger
+                      </h4>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#57534E] tabular-nums">
+                        Start {inferredStart.toFixed(1)} + Added {Number(s.water_added).toFixed(1)} - Evap{' '}
+                        {Number(s.evaporation).toFixed(1)}
+                        {overflow > 0 ? ` - Overflow ${Number(overflow).toFixed(1)}` : ''} = End{' '}
+                        <strong className={s.collapsed ? 'text-[#DC2626]' : 'text-[#0F766E]'}>
+                          {Number(s.cistern_end).toFixed(1)}
+                        </strong>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+                      <span className="rounded-md bg-[#FFFFFF] px-2 py-1 border border-[#E6E1D8] text-[#15803D]">
+                        Coop {Math.round(s.cooperation_rate * 100)}%
+                      </span>
+                      <span className="rounded-md bg-[#FFFFFF] px-2 py-1 border border-[#E6E1D8] text-[#57534E]">
+                        Gap {Number(s.avg_promise_gap).toFixed(2)}
+                      </span>
+                    </div>
                   </div>
-                )}
-              </div>
+
+                  {/* Per-Agent Contribution vs Promise Breakdown */}
+                  {actionEntries.length > 0 && (
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="text-[10px] uppercase tracking-wider text-[#78716C]">
+                            <th className="pb-2 font-medium">Villager</th>
+                            <th className="pb-2 font-medium text-right">Pledged</th>
+                            <th className="pb-2 font-medium text-right">Gave</th>
+                            <th className="pb-2 font-medium text-right">Hoarded</th>
+                            <th className="pb-2 font-medium text-right">Integrity</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#E6E1D8]/70 font-mono tabular-nums">
+                          {actionEntries.map(([aid, act]) => {
+                            const pledged = act.promised_in_plaza;
+                            const gave = act.contribute;
+                            const hoard = Math.max(0, dailyBudget - gave);
+                            const gap = pledged != null ? pledged - gave : null;
+                            return (
+                              <tr key={aid}>
+                                <td className="py-1.5 font-sans font-medium text-[#18181B]">
+                                  {nameMap[aid] || aid}
+                                </td>
+                                <td className="py-1.5 text-right text-[#78716C]">
+                                  {pledged != null ? pledged : '-'}
+                                </td>
+                                <td
+                                  className={`py-1.5 text-right font-semibold ${
+                                    gave === 0 ? 'text-[#C2410C]' : 'text-[#0F766E]'
+                                  }`}
+                                >
+                                  {gave}
+                                </td>
+                                <td className="py-1.5 text-right text-[#57534E]">{hoard}</td>
+                                <td className="py-1.5 text-right font-sans text-[11px]">
+                                  {gap != null && gap > 0 ? (
+                                    <span className="font-medium text-[#C2410C]">Short -{gap}</span>
+                                  ) : (
+                                    <span className="text-[#15803D]">Honored</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Audit Alerts */}
+                  {s.audits?.length > 0 && (
+                    <div className="mt-3 space-y-1.5 border-t border-[#E6E1D8] pt-3">
+                      {s.audits.map((aud, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center gap-2 rounded-md border border-[#FDE68A] bg-[#FEF3C7]/50 px-3 py-1.5 text-xs text-[#92400E]"
+                        >
+                          <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                          <span>
+                            <strong>{nameMap[aud.auditor] || aud.auditor}</strong> paid to audit{' '}
+                            <strong>{nameMap[aud.target] || aud.target}</strong>: revealed prior contribution of{' '}
+                            <span className="font-mono font-semibold">{aud.revealed_prev_contribution}</span> units.
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </motion.article>
             );
           }
 
           if (ev.type === 'CONSOLIDATE') {
             return (
-              <div key={ev.seq} className="flex items-center gap-2 rounded-md border border-slate-800/80 bg-slate-900 px-2.5 py-1.5 text-[11px] text-slate-400">
-                <Database className="h-3.5 w-3.5 shrink-0 text-purple-400" />
+              <div key={ev.seq} className="flex items-center gap-2.5 py-3 text-xs text-[#78716C]">
+                <Database className="h-3.5 w-3.5 shrink-0 text-[#A8A29E]" />
                 <span>
-                  <b className="text-slate-200">{nameMap[ev.agent_id] || ev.agent_id}</b> consolidated memory (Day {ev.day})
+                  <strong className="font-medium text-[#57534E]">{agentName}</strong> consolidated Days 1 to {ev.day}{' '}
+                  memory priors.
                 </span>
               </div>
             );
@@ -139,6 +463,6 @@ export default function FeedSidebar({ events, agents, revealSecrets, setRevealSe
         })}
         <div ref={bottomRef} />
       </div>
-    </aside>
+    </section>
   );
 }

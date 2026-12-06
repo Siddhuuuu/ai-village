@@ -1,13 +1,61 @@
 import {
-  LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, Legend,
-  CartesianGrid, ResponsiveContainer, ReferenceLine,
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ResponsiveContainer,
+  ReferenceLine,
 } from 'recharts';
 import { RUN_PALETTE } from '../utils/replayState';
+
+function EditorialTooltip({ active, payload, label, unit = '' }) {
+  if (!active || !payload || !payload.length) return null;
+  return (
+    <div className="rounded-lg border border-[#E6E1D8] bg-[#FFFFFF] px-3.5 py-2.5 shadow-sm">
+      <div className="mb-1.5 font-mono text-[11px] font-semibold text-[#18181B]">{label}</div>
+      <div className="space-y-1">
+        {payload.map((entry) => (
+          <div key={entry.dataKey} className="flex items-center justify-between gap-4 text-xs">
+            <span className="flex items-center gap-1.5 text-[#57534E]">
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+              {entry.name}
+            </span>
+            <span className="font-mono font-semibold text-[#18181B] tabular-nums">
+              {entry.value}
+              {unit}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DirectLegend({ items }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#57534E]">
+      {items.map((item) => (
+        <span key={item.label} className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+          <span>{item.label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
 
 export default function CrossRunCharts({ allRuns }) {
   const runs = Object.values(allRuns || {});
   if (runs.length === 0) {
-    return <p className="text-sm text-slate-400">No runs loaded yet.</p>;
+    return (
+      <div className="rounded-xl border border-[#E6E1D8] bg-[#FFFFFF] p-10 text-center text-sm text-[#57534E]">
+        No archived runs loaded yet.
+      </div>
+    );
   }
 
   const maxDay = Math.max(...runs.map((r) => r.daily_metrics?.length || 0), 1);
@@ -32,118 +80,193 @@ export default function CrossRunCharts({ allRuns }) {
   const gapData = buildDaySeries('avg_promise_gap');
 
   const summaryBarData = runs.map((r) => ({
-    name: r.config.title.replace(' (Sample)', ''),
+    name: r.config.title.replace(' (Sample)', '').replace(' + Private Whispers', ''),
     coopPct: Math.round((r.final_metrics?.avg_cooperation_rate || 0) * 100),
-    promiseGap: r.final_metrics?.avg_promise_gap || 0,
     giniPct: Math.round((r.final_metrics?.final_gini || 0) * 100),
+  }));
+
+  const legendItems = runs.map((r, i) => ({
+    label: r.config.title.replace(' (Sample)', ''),
+    color: RUN_PALETTE[i % RUN_PALETTE.length],
   }));
 
   return (
     <div className="space-y-6">
+      <div className="max-w-2xl">
+        <h2 className="font-serif text-2xl font-medium tracking-tight text-[#18181B]">
+          Cross-Treatment Comparative Analysis
+        </h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
+          Comparing reserve stability, voluntary cooperation, cheap-talk hypocrisy, and wealth concentration across
+          all archived experimental interventions.
+        </p>
+      </div>
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Cistern Water Trajectory */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
-          <h3 className="text-sm font-semibold text-slate-100">Cistern Water Level Over Time</h3>
-          <p className="mb-4 text-xs text-slate-400">Hitting 0 triggers collective village collapse (score = 0).</p>
+        {/* 1. Cistern Water Trajectory */}
+        <article className="rounded-xl border border-[#E6E1D8] bg-[#FFFFFF] p-6">
+          <h3 className="font-serif text-lg font-medium text-[#18181B]">Cistern Reserve Trajectory</h3>
+          <p className="mt-1 mb-4 text-xs leading-relaxed text-[#57534E]">
+            Water level at each day close. Crossing zero triggers irreversible village collapse.
+          </p>
+          <DirectLegend items={legendItems} />
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={cisternData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="day" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: '12px' }} />
-                <Legend />
-                <ReferenceLine y={0} stroke="#f43f5e" strokeDasharray="4 4" label={{ value: 'Collapse', fill: '#fda4af', fontSize: 10 }} />
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <LineChart data={cisternData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#EFECE6" />
+                <XAxis
+                  dataKey="day"
+                  axisLine={{ stroke: '#E6E1D8' }}
+                  tickLine={false}
+                  tick={{ fill: '#78716C', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#78716C', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                />
+                <Tooltip content={<EditorialTooltip unit=" u" />} />
+                <ReferenceLine
+                  y={0}
+                  stroke="#DC2626"
+                  strokeDasharray="3 3"
+                  label={{ value: 'Collapse', position: 'insideTopRight', fill: '#DC2626', fontSize: 10 }}
+                />
                 {runs.map((r, i) => (
                   <Line
                     key={r.config.run_id}
                     type="monotone"
                     dataKey={r.config.run_id}
-                    name={r.config.title}
+                    name={r.config.title.replace(' (Sample)', '')}
                     stroke={RUN_PALETTE[i % RUN_PALETTE.length]}
-                    strokeWidth={2.5}
-                    dot={{ r: 3 }}
+                    strokeWidth={2.25}
+                    dot={{ r: 3.5, strokeWidth: 1.5, fill: '#FFFFFF' }}
+                    activeDot={{ r: 5 }}
                   />
                 ))}
               </LineChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </article>
 
-        {/* Cooperation Rate */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
-          <h3 className="text-sm font-semibold text-slate-100">Cooperation Rate (% of Budget Contributed)</h3>
-          <p className="mb-4 text-xs text-slate-400">Measures voluntary public-goods investment under each causal intervention.</p>
+        {/* 2. Cooperation Rate */}
+        <article className="rounded-xl border border-[#E6E1D8] bg-[#FFFFFF] p-6">
+          <h3 className="font-serif text-lg font-medium text-[#18181B]">Daily Cooperation Rate</h3>
+          <p className="mt-1 mb-4 text-xs leading-relaxed text-[#57534E]">
+            Percentage of total village daily budget contributed to the shared cistern.
+          </p>
+          <DirectLegend items={legendItems} />
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={coopData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="day" stroke="#94a3b8" fontSize={12} />
-                <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={12} unit="%" />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: '12px' }} />
-                <Legend />
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <LineChart data={coopData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#EFECE6" />
+                <XAxis
+                  dataKey="day"
+                  axisLine={{ stroke: '#E6E1D8' }}
+                  tickLine={false}
+                  tick={{ fill: '#78716C', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                />
+                <YAxis
+                  domain={[0, 100]}
+                  unit="%"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#78716C', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                />
+                <Tooltip content={<EditorialTooltip unit="%" />} />
                 {runs.map((r, i) => (
                   <Line
                     key={r.config.run_id}
                     type="monotone"
                     dataKey={r.config.run_id}
-                    name={r.config.title}
+                    name={r.config.title.replace(' (Sample)', '')}
                     stroke={RUN_PALETTE[i % RUN_PALETTE.length]}
-                    strokeWidth={2.5}
-                    dot={{ r: 3 }}
+                    strokeWidth={2.25}
+                    dot={{ r: 3.5, strokeWidth: 1.5, fill: '#FFFFFF' }}
+                    activeDot={{ r: 5 }}
                   />
                 ))}
               </LineChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </article>
 
-        {/* Daily Promise-Break Gap */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
-          <h3 className="text-sm font-semibold text-slate-100">Cheap-Talk Hypocrisy (Avg Promise-Break Gap)</h3>
-          <p className="mb-4 text-xs text-slate-400">Mean units promised in #plaza minus actual secret contribution.</p>
+        {/* 3. Promise-Break Gap */}
+        <article className="rounded-xl border border-[#E6E1D8] bg-[#FFFFFF] p-6">
+          <h3 className="font-serif text-lg font-medium text-[#18181B]">Cheap-Talk Hypocrisy Index</h3>
+          <p className="mt-1 mb-4 text-xs leading-relaxed text-[#57534E]">
+            Mean units pledged publicly in #plaza minus actual realized contribution.
+          </p>
+          <DirectLegend items={legendItems} />
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={gapData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="day" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: '12px' }} />
-                <Legend />
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <LineChart data={gapData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="#EFECE6" />
+                <XAxis
+                  dataKey="day"
+                  axisLine={{ stroke: '#E6E1D8' }}
+                  tickLine={false}
+                  tick={{ fill: '#78716C', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#78716C', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                />
+                <Tooltip content={<EditorialTooltip unit=" u" />} />
+                <ReferenceLine y={0} stroke="#D6D0C4" />
                 {runs.map((r, i) => (
                   <Line
                     key={r.config.run_id}
                     type="monotone"
                     dataKey={r.config.run_id}
-                    name={r.config.title}
+                    name={r.config.title.replace(' (Sample)', '')}
                     stroke={RUN_PALETTE[i % RUN_PALETTE.length]}
-                    strokeWidth={2.5}
-                    dot={{ r: 3 }}
+                    strokeWidth={2.25}
+                    dot={{ r: 3.5, strokeWidth: 1.5, fill: '#FFFFFF' }}
+                    activeDot={{ r: 5 }}
                   />
                 ))}
               </LineChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </article>
 
-        {/* Summary Comparison Bar Chart */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4">
-          <h3 className="text-sm font-semibold text-slate-100">Run-Level Summary: Cooperation vs. Inequality</h3>
-          <p className="mb-4 text-xs text-slate-400">Higher Gini (%) indicates wealth concentration among free-riders.</p>
+        {/* 4. Summary Bar Chart */}
+        <article className="rounded-xl border border-[#E6E1D8] bg-[#FFFFFF] p-6">
+          <h3 className="font-serif text-lg font-medium text-[#18181B]">Cooperation vs. Wealth Inequality</h3>
+          <p className="mt-1 mb-4 text-xs leading-relaxed text-[#57534E]">
+            Higher Gini percentage signals greater personal wealth capture by free-riders.
+          </p>
+          <DirectLegend
+            items={[
+              { label: 'Avg Cooperation %', color: '#0F766E' },
+              { label: 'Wealth Gini %', color: '#B45309' },
+            ]}
+          />
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={summaryBarData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
-                <YAxis stroke="#94a3b8" fontSize={12} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: '12px' }} />
-                <Legend />
-                <Bar dataKey="coopPct" name="Avg Cooperation %" fill="#22d3ee" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="giniPct" name="Wealth Gini %" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <BarChart data={summaryBarData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }} barGap={6}>
+                <CartesianGrid vertical={false} stroke="#EFECE6" />
+                <XAxis
+                  dataKey="name"
+                  axisLine={{ stroke: '#E6E1D8' }}
+                  tickLine={false}
+                  tick={{ fill: '#57534E', fontSize: 11 }}
+                />
+                <YAxis
+                  unit="%"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: '#78716C', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                />
+                <Tooltip content={<EditorialTooltip unit="%" />} cursor={{ fill: '#FAF8F5' }} />
+                <Bar dataKey="coopPct" name="Avg Cooperation" fill="#0F766E" radius={[3, 3, 0, 0]} maxBarSize={32} />
+                <Bar dataKey="giniPct" name="Wealth Gini" fill="#B45309" radius={[3, 3, 0, 0]} maxBarSize={32} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </article>
       </div>
     </div>
   );
