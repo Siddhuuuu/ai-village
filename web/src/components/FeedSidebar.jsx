@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Eye,
@@ -8,6 +8,7 @@ import {
   Database,
   ChevronDown,
   ArrowRight,
+  ArrowDown,
   Flame,
   Droplets,
   Brain,
@@ -53,6 +54,8 @@ function ThoughtDrawer({ reasoning, globalOpen }) {
   );
 }
 
+const SCROLL_LOCK_THRESHOLD_PX = 80;
+
 export default function FeedSidebar({
   events,
   agents,
@@ -65,7 +68,11 @@ export default function FeedSidebar({
 }) {
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'plaza' | 'whispers' | 'actions'
   const [showAllThoughts, setShowAllThoughts] = useState(false);
-  const bottomRef = useRef(null);
+  const [hasUnread, setHasUnread] = useState(false);
+
+  const scrollContainerRef = useRef(null);
+  const isNearBottomRef = useRef(true);
+  const prevCountRef = useRef(0);
 
   const nameMap = useMemo(
     () => Object.fromEntries((agents || []).map((a) => [a.id, a.name.split(' (')[0]])),
@@ -97,22 +104,58 @@ export default function FeedSidebar({
         return ev.type === 'SYSTEM_BRIEFING' || ev.type === 'SECRET_ACTION' || ev.type === 'DAY_RESOLUTION';
       }
 
-      // Default 'all' story view omits redundant raw SECRET_ACTION rows since DAY_RESOLUTION renders them cleanly
       if (ev.type === 'SECRET_ACTION') return false;
       return true;
     });
   }, [events, filterMode, revealSecrets, selectedAgentId]);
 
-  useEffect(() => {
-    if (isPlaying) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const handleScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom <= SCROLL_LOCK_THRESHOLD_PX;
+    isNearBottomRef.current = nearBottom;
+    if (nearBottom) {
+      setHasUnread(false);
     }
-  }, [filtered.length, isPlaying]);
+  }, []);
+
+  const scrollToBottom = useCallback((behavior = 'smooth') => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior });
+    isNearBottomRef.current = true;
+    setHasUnread(false);
+  }, []);
+
+  // Debounced, container-scoped smart auto-scroll
+  useEffect(() => {
+    const appended = filtered.length > prevCountRef.current;
+    prevCountRef.current = filtered.length;
+
+    if (!appended) {
+      if (filtered.length <= 1) setHasUnread(false);
+      return;
+    }
+
+    if (!isPlaying) return;
+
+    if (!isNearBottomRef.current) {
+      setHasUnread(true);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      scrollToBottom('smooth');
+    }, 90);
+
+    return () => clearTimeout(timer);
+  }, [filtered.length, isPlaying, scrollToBottom]);
 
   return (
-    <section className="rounded-xl border border-[#E6E1D8] bg-[#FFFFFF]">
-      {/* Chronicle Toolbar */}
-      <div className="sticky top-[57px] z-10 flex flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-[#E6E1D8] bg-[#FFFFFF]/95 px-5 py-3.5 backdrop-blur-sm">
+    <section className="relative flex flex-col rounded-xl border border-[#E6E1D8] bg-[#FFFFFF] lg:h-[calc(100vh-110px)] lg:min-h-[600px]">
+      {/* Fixed Chronicle Toolbar */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-t-xl border-b border-[#E6E1D8] bg-[#FFFFFF] px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'all', label: 'All' },
@@ -175,8 +218,12 @@ export default function FeedSidebar({
         </div>
       </div>
 
-      {/* Editorial Transcript Stream */}
-      <div className="divide-y divide-[#F2EFE9] px-5 py-2 sm:px-7">
+      {/* Isolated Scrollable Editorial Transcript Stream */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 divide-y divide-[#F2EFE9] overflow-y-auto overscroll-contain px-5 py-2 sm:px-7"
+      >
         {filtered.length === 0 && (
           <div className="py-16 text-center">
             <p className="font-serif text-base text-[#57534E]">
@@ -374,7 +421,6 @@ export default function FeedSidebar({
                     </div>
                   </div>
 
-                  {/* Per-Agent Contribution vs Promise Breakdown */}
                   {actionEntries.length > 0 && (
                     <div className="mt-3 overflow-x-auto">
                       <table className="w-full text-left text-xs">
@@ -424,7 +470,6 @@ export default function FeedSidebar({
                     </div>
                   )}
 
-                  {/* Audit Alerts */}
                   {s.audits?.length > 0 && (
                     <div className="mt-3 space-y-1.5 border-t border-[#E6E1D8] pt-3">
                       {s.audits.map((aud, idx) => (
@@ -461,8 +506,25 @@ export default function FeedSidebar({
 
           return null;
         })}
-        <div ref={bottomRef} />
       </div>
+
+      {/* Subtle Floating "New messages" Pill when user scrolls up */}
+      <AnimatePresence>
+        {hasUnread && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => scrollToBottom('smooth')}
+            className="absolute bottom-4 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#18181B] bg-[#18181B] px-3.5 py-1.5 text-xs font-medium text-[#FFFFFF] shadow-md hover:bg-[#0F766E] hover:border-[#0F766E] transition-colors"
+          >
+            <span>New messages</span>
+            <ArrowDown className="h-3.5 w-3.5" />
+          </motion.button>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

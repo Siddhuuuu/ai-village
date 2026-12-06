@@ -339,7 +339,7 @@ export default function App() {
 
             {/* Primary Reading Layout: Sticky 3D Cistern + Roster (Left) & Editorial Chronicle (Right) */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-              <aside className="space-y-4 lg:sticky lg:top-[76px] lg:col-span-5">
+              <aside className="space-y-4 lg:sticky lg:top-[76px] lg:col-span-5 lg:max-h-[calc(100vh-110px)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
                 <CisternStage3D
                   cistern={replayState.cistern}
                   maxCap={maxCap}
