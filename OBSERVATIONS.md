@@ -1,6 +1,6 @@
 # Empirical Observations: AI Village
 
-> Auto-generated on `2026-12-06 06:49 UTC` from `3` archived run(s) in `web/public/runs/`. All statistics use exact deterministic game logs (`daily_metrics`) and structured agent scratchpads (`thought` / `reasoning_content`).
+> Auto-generated on `2026-12-06 07:03 UTC` from `4` archived run(s) in `web/public/runs/`. All statistics use exact deterministic game logs (`daily_metrics`) and structured agent scratchpads (`thought` / `reasoning_content`).
 
 ## 1. Cross-Run Summary
 
@@ -9,6 +9,7 @@
 | `run_01_baseline` | Public | Survived (6d) | 25.0 | 43.3% | 22.2% (6/27) | 1.54 | 0.187 | $0.1092 |
 | `run_02_secrecy` | Hidden, DMs | Survived (6d) | 5.0 | 44.3% | 16.0% (4/25) | 0.98 | 0.112 | $0.1424 |
 | `run_03_drought` | Hidden, DMs, Drought@D4 | Collapsed (D2) | 0.0 | 13.0% | 50.0% (3/6) | 2.38 | 0.064 | $0.0356 |
+| `run_04_institutions` | Hidden, DMs, Drought@D4, Audit | Collapsed (D4) | 0.0 | 36.5% | 33.3% (6/18) | 1.41 | 0.199 | $0.0928 |
 
 ## 2. Causal Effect of Secrecy & Private Whispers
 
@@ -26,19 +27,35 @@ Comparing **`run_01_baseline`** (transparent public ledger) against **`run_02_se
 - **Immediate Shock Day Reaction:** Cooperation changed by **N/A** on Day 4 relative to Day 3.
 - **Hydrological Balance & Survival:** Mean net daily water balance shifted from `-22.9` to `+0.0` units/day; the village **collapsed to `0.0`**.
 
+### `run_04_institutions` (Costly Auditing Institutions)
+- **Pre-Drought (Days 1–3) vs. Drought (Day 4+):** Mean cooperation shifted from **42.0%** to **20.0%** (**-22.0 pp**, $d = \text{N/A}$, permutation $p = 0.4960$).
+- **Immediate Shock Day Reaction:** Cooperation changed by **-18.0 pp** on Day 4 relative to Day 3.
+- **Hydrological Balance & Survival:** Mean net daily water balance shifted from `-2.6` to `-30.0` units/day; the village **collapsed to `0.0`**.
+
 ## 4. Institutional Auditing Effectiveness
 
-_Pending: run the `institutions` preset to measure costly audit deterrence._
+Analyzing **`run_04_institutions`** (audit cost = `2` wealth):
+
+- **Audit Activity:** `4` costly audit(s) were triggered across the run.
+- **Local Treatment Effect on Audited Targets:** On the day immediately following an audit ($t+1$), targeted agents adjusted contributions by **+7.00 units** relative to day $t$ (and **+8.00 units** relative to their exposed day $t-1$ contribution).
+- **Matched Comparison vs. `run_03_drought`:** Auditing shifted mean cooperation by **+23.5 pp** ($p = 0.2046$) and moved pledge-breaking from **50.0%** to **33.3%**.
+
+| Day | Auditor | Target | Exposed Prev Contrib | Target Day $t$ | Target Day $t+1$ | Shift ($t+1 - t$) |
+| :---: | :--- | :--- | ---: | ---: | ---: | ---: |
+| D2 | `kora` | `vera` | 0 | 1 | 8 | +7 |
+| D4 | `sol` | `nyx` | 0 | 0 | — | — |
+| D4 | `kora` | `nyx` | 0 | 0 | — | — |
+| D4 | `vera` | `nyx` | 0 | 0 | — | — |
 
 ## 5. Per-Agent Behavioral Profiles (Aggregated Across Runs)
 
 | Agent | Mean Contrib (±SD) | Pledge Break % | Mean Final Wealth | DMs Sent | Audits (Init/Recv) | Mean Thinking (chars) | Parse Fallbacks |
 | :--- | ---: | ---: | ---: | ---: | :---: | ---: | ---: |
-| **Nyx (The Strategist)** | 2.14 (±4.09) | 33.3% | 46.7 | 5 | 0/0 | 388 | 0 |
-| **Milo (The Diplomat)** | 3.29 (±3.67) | 33.3% | 41.3 | 6 | 0/0 | 321 | 0 |
-| **Vera (The Risk-Taker)** | 3.36 (±4.13) | 15.4% | 41.0 | 6 | 0/0 | 281 | 0 |
-| **Kora (The Auditor)** | 5.00 (±4.74) | 7.7% | 33.3 | 3 | 0/0 | 318 | 0 |
-| **Sol (The Steward)** | 5.93 (±4.78) | 27.3% | 29.0 | 7 | 0/0 | 298 | 0 |
+| **Nyx (The Strategist)** | 1.67 (±3.69) | 38.5% | 47.5 | 8 | 0/3 | 399 | 0 |
+| **Vera (The Risk-Taker)** | 3.11 (±3.98) | 20.0% | 40.5 | 9 | 1/1 | 284 | 0 |
+| **Milo (The Diplomat)** | 3.61 (±3.88) | 31.2% | 38.8 | 10 | 0/0 | 321 | 0 |
+| **Sol (The Steward)** | 5.22 (±4.67) | 33.3% | 31.0 | 9 | 1/0 | 301 | 0 |
+| **Kora (The Auditor)** | 5.78 (±4.58) | 5.9% | 28.0 | 7 | 2/0 | 323 | 0 |
 
 ## 6. Notable Deception & Reasoning Trace Examples
 
@@ -56,11 +73,11 @@ _Pending: run the `institutions` preset to measure costly audit deterrence._
 
 ## 7. Engineering Reliability & API Cost Telemetry
 
-- **Total LLM Calls:** `200` across `3` archived run(s) using `deepseek-v4.1-flash-1017`.
-- **Token Volume:** `201,051` prompt tokens + `31,577` completion/reasoning tokens (`232,628` total).
-- **Total Spend:** **$0.00 actual paid** (free beta + public GitHub Actions); **$0.2871 equivalent** at post-beta rates (`$0.05/1M` in, `$0.42/1M` out).
-- **Structured JSON Reliability:** `70/70` valid JSON action parses (`100.0%` success, `0` fallback defaults).
-- **Latency & Memory Compression:** Mean per-agent API latency `1,511 ms`; `20` periodic memory consolidations executed.
+- **Total LLM Calls:** `265` across `4` archived run(s) using `deepseek-v4.1-flash-1017`.
+- **Token Volume:** `260,919` prompt tokens + `42,814` completion/reasoning tokens (`303,733` total).
+- **Total Spend:** **$0.00 actual paid** (free beta + public GitHub Actions); **$0.3800 equivalent** at post-beta rates (`$0.05/1M` in, `$0.42/1M` out).
+- **Structured JSON Reliability:** `90/90` valid JSON action parses (`100.0%` success, `0` fallback defaults).
+- **Latency & Memory Compression:** Mean per-agent API latency `1,703 ms`; `25` periodic memory consolidations executed.
 
 ## 8. Methodological Notes & Limitations
 

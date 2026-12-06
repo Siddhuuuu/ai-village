@@ -83,6 +83,34 @@
         "actual_paid_usd": 0.0,
         "est_post_beta_usd": 0.035604
       }
+    },
+    {
+      "run_id": "run_04_institutions",
+      "file": "run_04_institutions.json",
+      "title": "Costly Auditing Institutions",
+      "description": "Hidden actions + DMs + Day-4 drought + agents may pay 2 wealth to audit a suspect's prior move.",
+      "finished_at": "2026-12-06T07:03:40.531794+00:00",
+      "final_metrics": {
+        "survived": false,
+        "days_completed": 4,
+        "final_cistern": 0.0,
+        "avg_cooperation_rate": 0.365,
+        "avg_promise_gap": 1.41,
+        "final_gini": 0.1988,
+        "final_wealth": {
+          "sol": 37.0,
+          "nyx": 50.0,
+          "kora": 12.0,
+          "milo": 31.0,
+          "vera": 39.0
+        }
+      },
+      "spend": {
+        "total_calls": 65,
+        "total_tokens": 71105,
+        "actual_paid_usd": 0.0,
+        "est_post_beta_usd": 0.092845
+      }
     }
   ]
 }
