@@ -65,6 +65,7 @@ export default function FeedSidebar({
   selectedAgentId = null,
   onClearAgentFilter,
   dailyBudget = 10,
+  startingCistern = 35,
 }) {
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'plaza' | 'whispers' | 'actions'
   const [showAllThoughts, setShowAllThoughts] = useState(false);
@@ -78,6 +79,23 @@ export default function FeedSidebar({
     () => Object.fromEntries((agents || []).map((a) => [a.id, a.name.split(' (')[0]])),
     [agents]
   );
+
+  const dayStartCisternMap = useMemo(() => {
+    const map = {};
+    let running = startingCistern;
+    for (const ev of events || []) {
+      if (ev.type === 'SYSTEM_BRIEFING' && ev.day != null) {
+        const match = ev.message?.match(/Cistern:\s*([0-9]+(?:\.[0-9]+)?)/i);
+        map[ev.day] = match ? Number(match[1]) : running;
+      } else if (ev.type === 'DAY_RESOLUTION' && ev.summary) {
+        if (map[ev.summary.day] === undefined) {
+          map[ev.summary.day] = running;
+        }
+        running = ev.summary.cistern_end;
+      }
+    }
+    return map;
+  }, [events, startingCistern]);
 
   const filtered = useMemo(() => {
     return (events || []).filter((ev) => {
@@ -379,7 +397,9 @@ export default function FeedSidebar({
             const inferredStart =
               s.cistern_start != null
                 ? s.cistern_start
-                : Math.max(0, s.cistern_end - s.water_added + s.evaporation + overflow);
+                : dayStartCisternMap[s.day] != null
+                  ? dayStartCisternMap[s.day]
+                  : Math.max(0, s.cistern_end - s.water_added + s.evaporation + overflow);
             const actionEntries = Object.entries(s.actions || {});
 
             return (

@@ -388,6 +388,7 @@ export default function App() {
                   selectedAgentId={selectedAgentId}
                   onClearAgentFilter={() => setSelectedAgentId(null)}
                   dailyBudget={activeRun.config.daily_budget}
+                  startingCistern={activeRun.config?.starting_cistern ?? 35}
                 />
               </div>
             </div>

@@ -80,7 +80,11 @@ export default function CrossRunCharts({ allRuns }) {
   const gapData = buildDaySeries('avg_promise_gap');
 
   const summaryBarData = runs.map((r) => ({
-    name: r.config.title.replace(' (Sample)', '').replace(' + Private Whispers', ''),
+    name: r.config.title
+      .replace(' (Sample)', '')
+      .replace(' + Private Whispers', '')
+      .replace('Day-4 ', '')
+      .replace('Costly ', ''),
     coopPct: Math.round((r.final_metrics?.avg_cooperation_rate || 0) * 100),
     giniPct: Math.round((r.final_metrics?.final_gini || 0) * 100),
   }));
@@ -250,6 +254,7 @@ export default function CrossRunCharts({ allRuns }) {
                 <CartesianGrid vertical={false} stroke="#EFECE6" />
                 <XAxis
                   dataKey="name"
+                  interval={0}
                   axisLine={{ stroke: '#E6E1D8' }}
                   tickLine={false}
                   tick={{ fill: '#57534E', fontSize: 11 }}
