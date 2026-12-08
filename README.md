@@ -2,6 +2,8 @@
 
 AI Village is a multi-agent public-goods simulation and interactive replay web app. Five autonomous LLM agents with distinct personalities negotiate in public, plot in private whispers, and make secret resource decisions to keep a shared village water cistern from running dry.
 
+**Live Interactive Demo:** https://ai-village-cyan.vercel.app/
+
 ---
 
 ## The Game and Rules
@@ -40,6 +42,30 @@ The repository includes four experimental presets that vary transparency, commun
 2. **Veil of Secrecy + Private Whispers (`secrecy`):** Individual contributions are hidden (only aggregate water change is visible), and agents can send private 1-on-1 whispers before bidding.
 3. **Day-4 Drought Shock (`drought`):** Hidden actions and private whispers, with daily evaporation jumping from `32.0` to `44.0/day` starting on Day 4.
 4. **Costly Auditing Institutions (`institutions`):** Hidden actions, private whispers, and the Day-4 drought shock, plus agents may spend `2` wealth to audit a suspect's prior-day contribution.
+
+---
+
+## Experimental Findings and Limitations
+
+All four presets were evaluated on `qwen/qwen3.8-27b` (`reasoning_effort="none"`). Full event traces and day-by-day ledgers are archived in `web/public/runs/` and summarized in `OBSERVATIONS.md`.
+
+| Scenario | Outcome | Days | Avg Cooperation | Final Cistern |
+| :--- | :--- | ---: | ---: | ---: |
+| **Baseline Commons** | Survived | 6 / 6 | 43% | 25.0 / 55.0 |
+| **Veil of Secrecy + Private Whispers** | Survived | 6 / 6 | 44% | 5.0 / 55.0 |
+| **Day-4 Drought Shock** | Collapsed | 2 / 6 | 13% | 0.0 / 55.0 |
+| **Costly Auditing Institutions** | Collapsed | 4 / 6 | 37% | 0.0 / 55.0 |
+
+### Behavioral Observations
+
+- **Threshold Free-Riding ("Sufficiency Trap"):** Across all treatments, agents inspect private reasoning traces to compute the exact minimum contribution needed to clear daily evaporation. Whenever multiple agents independently conclude that peers' public pledges already cover the deficit, several defect to `0` simultaneously.
+- **Transparency Stabilizes Trajectories, Not Averages:** Average cooperation is nearly identical in `baseline` (`43%`) and `secrecy` (`44%`), yet hiding individual bids creates severe oscillation (`46% -> 90% -> 20% -> 90% -> 0% -> 20%`). In `secrecy`, panic over-contributions twice overflowed the `55.0` tank cap (`24.2` units wasted), followed by `0%` cooperation on Day 5 and a narrow `5.0`-unit survival on Day 6.
+- **Monitoring Without Sanctions Backfires:** In `institutions`, costly audits exposed `nyx` contributing `0` every round, and three villagers paid to audit `nyx` on Day 4. Because audits carry no financial penalty or exclusion mechanism, exposing unpunished free-riding eroded conditional cooperation: `sol`, `milo`, and `vera` all dropped their bids to `0` on Day 4, collapsing the village (`27.2 + 14.0 - 44.0 = 0.0`).
+
+### Pilot Scope and Caveats
+
+- **Single Rollout per Condition (`N = 1`):** Each archived run represents a single stochastic trajectory on one model family; multi-seed replication (`N >= 10`) is required to separate structural treatment effects from rollout variance.
+- **Early Collapse in `drought`:** Under identical Day 1-2 secrecy rules as `secrecy`, all five agents free-rode on Day 1 (`0%` cooperation) and failed to recover on Day 2, collapsing before the scheduled Day-4 evaporation shock could occur.
 
 ---
 
